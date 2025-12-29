@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <title>文章自動朗讀系統</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            text-align: center;
+            margin-top: 100px;
+        }
+
+        input {
+            width: 400px;
+            padding: 8px;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 10px 20px;
+            margin: 10px;
+            font-size: 16px;
+            border-radius: 5px;
+        }
+
+        p {
+            font-size: 18px;
+            color: #444;
+        }
+
+        /* --- 動態顏色樣式 --- */
+
+        /* 🔵 閒置/停止 (預設顏色) */
+        #toggleButton {
+            background-color: #95a5a6;
+        }
+
+        /* 播放中 (Playing) */
+        #toggleButton.playing {
+            background-color: #2ecc71;
+            /* 綠色 */
+        }
+
+        /* 暫停 (Paused) */
+        #toggleButton.paused {
+            background-color: #dadc43;
+            /* 黃色 */
+            color: #333;
+            /* 暫停時字體改為深色 */
+        }
+
+        /* 正在處理/切換 (Switching) */
+        #toggleButton.switching {
+            background-color: #dc8c46;
+            /* 橙色 */
+        }
+
+        /* 錯誤 (Error) */
+        #toggleButton.error {
+            background-color: #ed6152;
+            /* 紅色 */
+        }
+
+        /* 停止按鈕樣式 */
+        #stopButton {
+            background-color: #95a5a6;
+            /* 灰色 */
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Webpage TTS</h1>
+
+    <form id="playForm" method="POST" action="/read">
+        <input type="text" name="url" id="urlInput" placeholder="Enter Medium/Vocus WebPage URL" required>
+        <br>
+        <button id="toggleButton" type="button" onclick="toggle()">Start</button>
+    </form>
+
+    <!-- <form method="POST" action="/pause" style="display:inline;">
+        <button type="submit">Pause</button>
+    </form>
+
+    <form method="POST" action="/resume" style="display:inline;">
+        <button type="submit">Resume</button>
+    </form> -->
+
+    <form method="POST" action="/stop" style="display:inline;">
+        <button type="submit">Stop</button>
+    </form>
+
+    <p id="status-text">{{ status }}</p>
+
+    <script>
+
+        const toggleButton = document.getElementById("toggleButton");
+        const statusText = document.getElementById("status-text");
+
+        async function toggle() {
+            const url = document.getElementById("urlInput").value.trim();
+
+            toggleButton.className = '';
+            toggleButton.classList.add('switching');
+            // toggleButton.innerText = "Processing...";
+
+            const formData = new FormData();
+            formData.append("url", url);
+
+            const res = await fetch("/toggle", { method: "POST", body: formData });
+            const data = await res.json();
+
+            document.getElementById("status-text").innerText = data.status;
+
+            document.getElementById("urlInput").value = "";
+        }
+
+
+        async function pollStatus() {
+            try {
+                const res = await fetch("/status");
+                const data = await res.json();
+
+                // 更新狀態文字
+                statusText.innerText = data.status;
+
+                // 清除所有顏色類別
+                toggleButton.className = '';
+
+                // 根據狀態更新按鈕文字和顏色
+                if (data.status.includes("Cannot access") || data.status.includes("Invalid URL")) {
+                    toggleButton.className = '';
+                    toggleButton.classList.add('error');
+                }
+                else if (data.is_playing) {
+                    if (data.paused) {
+                        toggleButton.className = '';
+                        toggleButton.classList.add('paused'); // 黃色
+                    } else {
+                        toggleButton.className = '';
+                        toggleButton.classList.add('playing'); // 綠色
+                    }
+                } else {
+                    toggleButton.className = '';
+                    toggleButton.classList.add('idle'); // 藍色
+                }
+
+
+            } catch (e) {
+                console.error("Status polling failed:", e);
+            }
+        }
+
+        // 每 1 秒更新一次狀態
+        setInterval(pollStatus, 1000);
+    </script>
+</body>
+
+</html>
